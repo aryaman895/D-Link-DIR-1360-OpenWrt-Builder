@@ -20,8 +20,6 @@ jobs:
       fail-fast: false
       matrix:
         branch:
-          - "22.03"
-          - "23.05"
           - "24.10"
           - "25.12"
 
@@ -73,18 +71,6 @@ jobs:
           exit 0
         fi
 
-        if [[ "$BRANCH" == "22.03" ]] && gh release view openwrt-22.03.7 >/dev/null 2>&1; then
-          echo "22.03 already compiled & exists"
-          echo "skip=true" >> $GITHUB_OUTPUT
-          exit 0
-        fi
-
-        if [[ "$BRANCH" == "23.05" ]] && gh release view openwrt-23.05.5 >/dev/null 2>&1; then
-          echo "23.05 already compiled & exists"
-          echo "skip=true" >> $GITHUB_OUTPUT
-          exit 0
-        fi
-
         echo "Proceeding with build"
         echo "skip=false" >> $GITHUB_OUTPUT
       env:
@@ -102,10 +88,6 @@ jobs:
           gcc-multilib g++-multilib gettext git libncurses-dev \
           libssl-dev python3-setuptools rsync unzip zlib1g-dev \
           file wget curl gh ccache
-
-        if [[ "$BRANCH" == "22.03" ]]; then
-          sudo apt install -y gcc-11 g++-11
-        fi
 
         git clone https://github.com/openwrt/openwrt.git
         cd openwrt
@@ -142,21 +124,12 @@ jobs:
         BRANCH="${{ matrix.branch }}"
         VERSION="${{ steps.meta.outputs.version }}"
 
-
         echo "Applying D-Link DIR-1360 changes for $BRANCH"
 
         git config --global user.name "OpenWrt Builder"
         git config --global user.email "builder@github.actions"
 
-        if [[ "$BRANCH" == "22.03" ]]; then
-          git fetch https://github.com/aryaman895/openwrt openwrt-22.03
-          git cherry-pick 7fd1c7acebfe9c30859af41d51249f8635db3dd9 || true
-
-        elif [[ "$BRANCH" == "23.05" ]]; then
-          git fetch https://github.com/aryaman895/openwrt openwrt-23.05
-          git cherry-pick a137dd5c243143aef7c7d210f5d45333c3d34c3d || true
-
-        elif [[ "$BRANCH" == "24.10" ]]; then
+        if [[ "$BRANCH" == "24.10" ]]; then
           git fetch https://github.com/aryaman895/openwrt openwrt-24.10
           git cherry-pick c4ddff8959621401e2b053240c1c446d585338d6 || true
         fi
@@ -165,12 +138,6 @@ jobs:
           mkdir -p package/kernel/mt76/patches
           cp ../patches/999-mt7615-fix-expa-target-power.patch \
              package/kernel/mt76/patches/
-        fi
-
-        if [[ "$BRANCH" == "23.05" ]]; then
-          mkdir -p target/linux/generic/backport-6.6
-          cp ../patches/999-phy-led-deadlock-fix.patch \
-             target/linux/generic/backport-6.6/
         fi
 
         wget https://downloads.openwrt.org/releases/$VERSION/targets/ramips/mt7621/config.buildinfo -O .config
@@ -189,12 +156,7 @@ jobs:
         cd openwrt
 
         echo "Starting compilation for D-Link DIR-1360 A1"
-
-        if [[ "${{ matrix.branch }}" == "22.03" ]]; then
-          make HOSTCC=gcc-11 HOSTCXX=g++-11 -j$(nproc)
-        else
-          make -j$(nproc) || make -j1 V=s
-        fi
+        make -j$(nproc) || make -j1 V=s
 
     - name: Upload firmware to Github Release
       if: steps.meta.outputs.skip != 'true'
